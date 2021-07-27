@@ -625,6 +625,8 @@ extern bool ic_boot_done;
 
 int himax_parse_dt(struct himax_ts_data *ts, struct himax_platform_data *pdata);
 
+int himax_ts_pinctrl_configure(struct himax_ts_data *ts, bool enable);
+
 extern void himax_parse_dt_ic_info(struct himax_ts_data *ts,
 	struct himax_platform_data *pdata);
 

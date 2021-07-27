@@ -3062,6 +3062,9 @@ int himax_chip_common_init(void)
 
 	himax_gpio_power_config(pdata);
 
+	pdata->pinctrl = devm_pinctrl_get(&ts->spi->dev);
+	himax_ts_pinctrl_configure(ts, true);
+
 #if !defined(CONFIG_OF)
 	if (pdata->power) {
 		ret = pdata->power(1);

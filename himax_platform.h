@@ -100,6 +100,7 @@ struct himax_platform_data {
 	struct kobj_attribute *vk2Use;
 
 	int hx_config_size;
+	struct pinctrl *pinctrl;
 #if defined(CONFIG_HMX_DB)
 	bool i2c_pull_up;
 	bool digital_pwr_regulator;

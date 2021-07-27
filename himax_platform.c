@@ -688,7 +688,7 @@ err_regulator_not_on:
 	return error;
 }
 
-#else
+#else  //#if defined(CONFIG_HMX_DB)
 int himax_gpio_power_config(struct himax_platform_data *pdata)
 {
 	int error = 0;
@@ -696,7 +696,7 @@ int himax_gpio_power_config(struct himax_platform_data *pdata)
 #if defined(HX_RST_PIN_FUNC)
 
 	if (pdata->gpio_reset >= 0) {
-		error = gpio_request(pdata->gpio_reset, "himax-reset");
+		error = gpio_request_one(pdata->gpio_reset, GPIOF_OUT_INIT_HIGH, "himax-reset");
 
 		if (error < 0) {
 			E("%s: request reset pin failed\n", __func__);
@@ -759,7 +759,7 @@ int himax_gpio_power_config(struct himax_platform_data *pdata)
 
 	if (gpio_is_valid(pdata->gpio_irq)) {
 		/* configure touchscreen irq gpio */
-		error = gpio_request(pdata->gpio_irq, "himax_gpio_irq");
+		error = gpio_request_one(pdata->gpio_irq, GPIOF_DIR_IN, "himax-irq");
 
 		if (error) {
 			E("unable to request gpio [%d]\n", pdata->gpio_irq);
@@ -1178,6 +1178,28 @@ int drm_notifier_callback(struct notifier_block *self,
 }
 #endif
 
+int himax_ts_pinctrl_configure(struct himax_ts_data *ts, bool enable)
+{
+	struct pinctrl_state *state;
+
+	I("%s: %s\n", __func__, enable ? "ACTIVE" : "SUSPEND");
+
+	if (enable) {
+		state = pinctrl_lookup_state(ts->pdata->pinctrl, "on_state");
+		if (IS_ERR(ts->pdata->pinctrl))
+			E("%s: could not get active pinstate\n", __func__);
+	} else {
+		state = pinctrl_lookup_state(ts->pdata->pinctrl, "off_state");
+		if (IS_ERR(ts->pdata->pinctrl))
+			E("%s: could not get suspend pinstate\n", __func__);
+	}
+
+	if (!IS_ERR_OR_NULL(state))
+		return pinctrl_select_state(ts->pdata->pinctrl, state);
+
+	return 0;
+}
+
 int himax_chip_common_probe(struct spi_device *spi)
 {
 	struct himax_ts_data *ts;
@@ -1249,6 +1271,8 @@ err_alloc_g_w_xfer_data_failed:
 int himax_chip_common_remove(struct spi_device *spi)
 {
 	struct himax_ts_data *ts = spi_get_drvdata(spi);
+
+	himax_ts_pinctrl_configure(ts, false);
 
 	if (g_hx_chip_inited)
 		himax_chip_common_deinit();
