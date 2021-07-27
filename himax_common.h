@@ -38,6 +38,7 @@
 #include "himax_platform.h"
 #include <linux/kallsyms.h>
 #include <linux/version.h>
+#include <linux/time64.h>
 
 #if defined(CONFIG_OF)
 	#include <linux/of_gpio.h>
@@ -115,7 +116,6 @@ extern struct drm_panel gNotifier_dummy_panel;
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0))
 #define KERNEL_VER_ABOVE_5_10
-#include <linux/time64.h>
 #endif
 
 #if defined(HX_ZERO_FLASH)
@@ -332,8 +332,8 @@ enum cell_type {
 #endif
 
 enum fix_touch_info {
-	FIX_HX_RX_NUM = 48,
-	FIX_HX_TX_NUM = 32,
+	FIX_HX_RX_NUM = 40,
+	FIX_HX_TX_NUM = 28,
 	FIX_HX_BT_NUM = 0,
 	FIX_HX_MAX_PT = 10,
 	FIX_HX_INT_IS_EDGE = true,
@@ -597,11 +597,6 @@ extern uint32_t g_hx_chip_inited;
 
 int himax_chip_common_suspend(struct himax_ts_data *ts);
 int himax_chip_common_resume(struct himax_ts_data *ts);
-
-extern struct filename* (*kp_getname_kernel)(const char *filename);
-extern void (*kp_putname_kernel)(struct filename *name);
-extern struct file * (*kp_file_open_name)(struct filename *name,
-			int flags, umode_t mode);
 
 struct himax_core_fp;
 extern struct himax_core_fp g_core_fp;

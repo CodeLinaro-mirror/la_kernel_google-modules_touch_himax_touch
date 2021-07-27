@@ -143,11 +143,6 @@ EXPORT_SYMBOL(g_target_report_data);
 static void himax_report_all_leave_event(struct himax_ts_data *ts);
 /*ts_work about end*/
 
-struct filename* (*kp_getname_kernel)(const char *filename);
-void (*kp_putname_kernel)(struct filename *name);
-struct file* (*kp_file_open_name)(struct filename *name,
-		int flags, umode_t mode);
-
 unsigned long FW_VER_MAJ_FLASH_ADDR;
 EXPORT_SYMBOL(FW_VER_MAJ_FLASH_ADDR);
 
@@ -3018,27 +3013,6 @@ int himax_chip_common_init(void)
 	int err = PROBE_FAIL;
 	struct himax_ts_data *ts = private_ts;
 	struct himax_platform_data *pdata;
-
-
-
-	I("Prepare kernel fp\n");
-	kp_getname_kernel = (void *)symbol_get("getname_kernel");
-	if (!kp_getname_kernel) {
-		E("prepare kp_getname_kernel failed!\n");
-		/*goto err_xfer_buff_fail;*/
-	}
-
-	kp_putname_kernel = (void *)symbol_get("putname");
-	if (!kp_putname_kernel) {
-		E("prepare kp_putname_kernel failed!\n");
-		/*goto err_xfer_buff_fail;*/
-	}
-
-	kp_file_open_name = (void *)symbol_get("file_open_name");
-	if (!kp_file_open_name) {
-		E("prepare kp_file_open_name failed!\n");
-		/*goto err_xfer_buff_fail;*/
-	}
 
 	ts->xfer_buff = devm_kzalloc(ts->dev, 128 * sizeof(uint8_t),
 			GFP_KERNEL);

@@ -2100,12 +2100,6 @@ static int himax_flash_dump_show(struct seq_file *s, void *v)
 	uint8_t flash_progress = g_flash_progress;
 	// uint8_t flash_cmd = g_dump_show;
 	bool flash_rst = g_flash_dump_rst;
-#if !defined(KERNEL_VER_ABOVE_5_10)
-	mm_segment_t fs;
-#endif
-	struct file *fn = NULL;
-	struct filename *vts_name = NULL;
-	loff_t pos = 0;
 
 	I("dump_progress = %d\n", flash_progress);
 
@@ -2130,38 +2124,6 @@ static int himax_flash_dump_show(struct seq_file *s, void *v)
 			if (i % 16 == 15)
 				seq_puts(s, "\n");
 		}
-	} else if (g_dump_show == 1) {
-		I("Now Save to file!\n");
-		if (!kp_getname_kernel && !kp_file_open_name) {
-			E("kp_getname_kernel or kp_file_open_name is NULL, not open file!\n");
-		} else {
-
-			vts_name = kp_getname_kernel(g_file_path);
-			I("Now vts_name=%s\n", vts_name->name);
-			fn = kp_file_open_name(vts_name,
-				O_TRUNC|O_CREAT|O_RDWR, 0660);
-
-			if (IS_ERR(fn)) {
-				E("%s Open file failed!\n", __func__);
-				g_flash_dump_rst = false;
-			} else {
-				I("%s create file and ready to write\n",
-					__func__);
-#if defined(KERNEL_VER_ABOVE_5_10)
-				kernel_write(fn, g_dump_buffer,
-				ic_data->flash_size * sizeof(uint8_t), &pos);
-				filp_close(fn, NULL);
-#else
-				fs = get_fs();
-				set_fs(KERNEL_DS);
-				vfs_write(fn, g_dump_buffer,
-				ic_data->flash_size * sizeof(uint8_t), &pos);
-				filp_close(fn, NULL);
-				set_fs(fs);
-#endif
-			}
-		}
-
 	}
 
 	seq_puts(s, "DumpEnd\n");
@@ -2978,14 +2940,21 @@ CONTI:
 		return len;
 
 	if (buf[0] == 't') {
+		/* Update firmware */
 		debug_level_cmd = buf[0];
 		hx_node_update(buf, len);
-	}  else if (buf[0] == 'c' && buf[1] == 't' && buf[2] == 'i') {
+	} else if (buf[0] == 'c' && buf[1] == 't' && buf[2] == 'i') {
 		/* Compare Touch Information */
 		g_core_fp.fp_tp_info_check();
 		goto ENDFUCTION;
+#if !defined(HX_ZERO_FLASH)
+	} else if (buf[0] == 'e' && buf[1] == 'c') {
+		/* Erase firmware */
+		g_core_fp.fp_sense_off(true);
+		g_core_fp.fp_chip_erase();
+#endif
 	} else {
-		/* others,do nothing */
+		/* others, do nothing */
 		debug_level_cmd = 0;
 	}
 

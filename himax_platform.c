@@ -147,7 +147,7 @@ int himax_ts_check_dt(struct device_node *np)
 
 int himax_parse_dt(struct himax_ts_data *ts, struct himax_platform_data *pdata)
 {
-	int rc, coords_size = 0;
+	int coords_size = 0;
 	uint32_t coords[4] = {0};
 	struct property *prop;
 	struct device_node *dt = ts->dev->of_node;
@@ -191,11 +191,11 @@ int himax_parse_dt(struct himax_ts_data *ts, struct himax_platform_data *pdata)
 				__func__, coords_size);
 	}
 
-	rc = of_property_read_u32_array(dt, "himax,display-coords",
+	ret = of_property_read_u32_array(dt, "himax,display-coords",
 			coords, coords_size);
-	if (rc && (rc != -EINVAL)) {
-		D(" %s:Fail to read display-coords %d\n", __func__, rc);
-		return rc;
+	if (ret && (ret != -EINVAL)) {
+		D(" %s:Fail to read display-coords %d\n", __func__, ret);
+		return ret;
 	}
 	pdata->screenWidth  = coords[1];
 	pdata->screenHeight = coords[3];

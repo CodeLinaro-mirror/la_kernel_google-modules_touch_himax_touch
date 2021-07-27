@@ -234,9 +234,14 @@ static int hx_test_data_get(int RAW[], char *start_log, char *result,
 	}
 	len += snprintf((testdata + len), SZ_SIZE - len, "\n%s", result);
 
-	memcpy(&g_rslt_data[0], testdata, len);
-	g_rslt_data_len = len;
-	I("%s: g_rslt_data_len=%d!\n", __func__, g_rslt_data_len);
+	if (g_rslt_data_len + len <= g_1kind_raw_size * HX_CRITERIA_ITEM - 1) {
+		memcpy(&g_rslt_data[g_rslt_data_len], testdata, len);
+		g_rslt_data_len += len;
+		I("%s: g_rslt_data_len=%d!\n", __func__, g_rslt_data_len);
+	} else {
+		E("%s: g_rslt_data_len=%d + len=%d over than %d.\n", __func__,
+			g_rslt_data_len, len, g_1kind_raw_size * HX_CRITERIA_ITEM);
+	}
 
 	/* dbg */
 	/* for(i = 0; i < SZ_SIZE; i++)
@@ -2405,9 +2410,14 @@ static void hx_print_fw_info(void)
 			"Project = %s\n", proj_info);
 	}
 
-	memcpy(&g_rslt_data[0], prt_data, len);
-	g_rslt_data_len = len;
-	I("%s: g_rslt_data_len=%d!\n", __func__, g_rslt_data_len);
+	if (g_rslt_data_len + len <= g_1kind_raw_size * HX_CRITERIA_ITEM - 1) {
+		memcpy(&g_rslt_data[g_rslt_data_len], prt_data, len);
+		g_rslt_data_len += len;
+		I("%s: g_rslt_data_len=%d!\n", __func__, g_rslt_data_len);
+	} else {
+		E("%s: g_rslt_data_len=%d + len=%d over than %d.\n", __func__,
+			g_rslt_data_len, len, g_1kind_raw_size * HX_CRITERIA_ITEM);
+	}
 
 	kfree(prt_data);
 }
@@ -2473,7 +2483,7 @@ static int himax_self_test_data_init(void)
 
 	g_rslt_data_len = 0;
 	if (g_rslt_data == NULL) {
-		g_rslt_data = kcalloc(g_1kind_raw_size, sizeof(char),
+		g_rslt_data = kcalloc(g_1kind_raw_size * HX_CRITERIA_ITEM, sizeof(char),
 			GFP_KERNEL);
 		if (g_rslt_data == NULL) {
 			E("%s,%d: Memory allocation falied!\n",
@@ -2497,7 +2507,7 @@ static int himax_self_test_data_init(void)
 
 	I("%s: initialize g_rslt_data, length = %d\n",
 		__func__, g_1kind_raw_size);
-	memset(g_rslt_data, 0x00, g_1kind_raw_size  * sizeof(char));
+	memset(g_rslt_data, 0x00, g_1kind_raw_size * sizeof(char));
 
 	/* default path is /system/etc/firmware */
 	/* request criteria file*/
@@ -2611,12 +2621,6 @@ static int himax_chip_self_test(struct seq_file *s, void *v)
 	uint8_t tmp_addr[DATA_LEN_4] = {0x94, 0x72, 0x00, 0x10};
 	uint8_t tmp_data[DATA_LEN_4] = {0x01, 0x00, 0x00, 0x00};
 #endif
-	struct file *raw_file = NULL;
-	struct filename *vts_name = NULL;
-#if !defined(KERNEL_VER_ABOVE_5_10)
-	mm_segment_t fs;
-#endif
-	loff_t pos = 0;
 	uint32_t rslt = HX_INSP_OK;
 
 	I("%s:IN\n", __func__);
@@ -2642,35 +2646,6 @@ static int himax_chip_self_test(struct seq_file *s, void *v)
 	}
 #endif
 
-	if (!kp_getname_kernel) {
-		E("kp_getname_kernel is NULL, not open file!\n");
-		file_w_flag = false;
-	} else
-		vts_name = kp_getname_kernel(g_file_path);
-
-	if (!kp_file_open_name && raw_file == NULL && file_w_flag) {
-		raw_file = kp_file_open_name(vts_name,
-			O_TRUNC|O_CREAT|O_RDWR, 0660);
-
-		if (IS_ERR(raw_file)) {
-			E("%s open file failed = %ld\n",
-				__func__, PTR_ERR(raw_file));
-			file_w_flag = false;
-		}
-	}
-#if !defined(KERNEL_VER_ABOVE_5_10)
-	fs = get_fs();
-	set_fs(KERNEL_DS);
-#endif
-	if (file_w_flag) {
-#if defined(KERNEL_VER_ABOVE_5_10)
-		kernel_write(raw_file, g_rslt_data, g_rslt_data_len, &pos);
-#else
-		vfs_write(raw_file, g_rslt_data, g_rslt_data_len, &pos);
-#endif
-		pos += g_rslt_data_len;
-	}
-
 	/*Do normal test items*/
 	for (i = 0; i < HX_CRITERIA_ITEM; i++) {
 		if (i < HX_LP_WT_NOISE) {
@@ -2678,18 +2653,6 @@ static int himax_chip_self_test(struct seq_file *s, void *v)
 				I("%d. %s Start\n", i,
 					g_himax_inspection_mode[i]);
 				rslt = mpTestFunc(i, test_size);
-				if (file_w_flag &&
-					((rslt & HX_INSP_EGETRAW) == 0) &&
-					((rslt & HX_INSP_ESWITCHMODE) == 0)) {
-#if defined(KERNEL_VER_ABOVE_5_10)
-					kernel_write(raw_file, g_rslt_data,
-					g_rslt_data_len, &pos);
-#else
-					vfs_write(raw_file, g_rslt_data,
-					g_rslt_data_len, &pos);
-#endif
-					pos += g_rslt_data_len;
-				}
 				ret |= rslt;
 
 				I("%d. %s End, ret = %d\n", i,
@@ -2719,18 +2682,6 @@ static int himax_chip_self_test(struct seq_file *s, void *v)
 				I("%d.%s Start\n", i,
 					g_himax_inspection_mode[i]);
 				rslt = mpTestFunc(i, test_size);
-				if (file_w_flag &&
-					((rslt & HX_INSP_EGETRAW) == 0) &&
-					((rslt & HX_INSP_ESWITCHMODE) == 0)) {
-#if defined(KERNEL_VER_ABOVE_5_10)
-					kernel_write(raw_file, g_rslt_data,
-						g_rslt_data_len, &pos);
-#else
-					vfs_write(raw_file, g_rslt_data,
-						g_rslt_data_len, &pos);
-#endif
-					pos += g_rslt_data_len;
-				}
 				ret |= rslt;
 
 				I("%d.%s End\n", i, g_himax_inspection_mode[i]);
@@ -2756,26 +2707,8 @@ SELF_TEST_FAIL:
 		/* output FW version */
 	#if defined(HX_ZERO_FLASH)
 		hx_print_fw_info();
-#if defined(KERNEL_VER_ABOVE_5_10)
-		kernel_write(raw_file, g_rslt_data, g_rslt_data_len, &pos);
-#else
-		vfs_write(raw_file, g_rslt_data, g_rslt_data_len, &pos);
-#endif
-		pos += g_rslt_data_len;
 	#endif
 	}
-
-	if (file_w_flag)
-		filp_close(raw_file, NULL);
-	if (!kp_putname_kernel) {
-		E("kp_putname_kernel is NULL, not open file!\n");
-		file_w_flag = false;
-	} else if (file_w_flag != false)
-		kp_putname_kernel(vts_name);
-
-#if !defined(KERNEL_VER_ABOVE_5_10)
-	set_fs(fs);
-#endif
 
 #if defined(HX_ZERO_FLASH)
 UPDATE_MPFW_FAIL:

@@ -3765,19 +3765,6 @@ void himax_mcu_read_all_sram(uint8_t *addr, int read_len)
 	 *}
 	 */
 
-	/* need modify
-	 * I("Now Write File start!\n");
-	 * vts_name = kp_getname_kernel("/sdcard/dump_dsram.txt");
-	 * fn = kp_file_open_name(vts_name, O_CREAT | O_WRONLY, 0);
-	 * if (!IS_ERR (fn)) {
-	 * I("%s create file and ready to write\n", __func__);
-	 * fn->f_op->write(fn, temp_info_data, read_len*sizeof (uint8_t),
-	 *	&fn->f_pos);
-	 * filp_close (fn, NULL);
-	 * }
-	 * I("Now Write File End!\n");
-	 */
-
 	kfree(temp_info_data);
 
 	I("%s, END\n", __func__);
