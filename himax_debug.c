@@ -24,6 +24,7 @@ EXPORT_SYMBOL(Is_2T2R);
 #endif
 
 uint8_t g_diag_arr_num;
+bool g_test_result;
 
 int g_max_mutual;
 int g_min_mutual = 0xFFFF;
@@ -325,7 +326,7 @@ static int himax_crc_test_read(struct seq_file *m)
 	return ret;
 }
 
-static int himax_proc_FW_debug_read(struct seq_file *m)
+static int himax_proc_fw_debug_read(struct seq_file *m)
 {
 	int ret = 0;
 	uint8_t i = 0;
@@ -529,26 +530,56 @@ static ssize_t himax_excp_cnt_write(char *buf, size_t len)
 #endif
 #endif
 
+static int himax_sense_on_off_read(struct seq_file *m)
+{
+	int ret = 0;
+	I("%s: enter, %d\n", __func__, __LINE__);
+
+	if (debug_data->is_call_help) {
+		seq_printf(m, HELP_SNS);
+		debug_data->is_call_help = false;
+	} else {
+		if (g_test_result) {
+			seq_printf(m,"Result: Pass\n");
+		} else {
+			seq_printf(m,"Result: Fail\n");
+		}
+	}
+	return ret;
+}
+
 static ssize_t himax_sense_on_off_write(char *buf, size_t len)
 {
+	int ret;
+	g_test_result = false;
 	if (len >= 80) {
 		I("%s: no command exceeds 80 chars.\n", __func__);
 		return -EFAULT;
 	}
 
-	if (buf[0] == '0') {
-		g_core_fp.fp_sense_off(true);
-		I("Sense off\n");
-	} else if (buf[0] == '1') {
-		if (buf[1] == 's') {
-			g_core_fp.fp_sense_on(0x00);
-			I("Sense on re-map on, run sram\n");
-		} else {
-			g_core_fp.fp_sense_on(0x01);
-			I("Sense on re-map off, run flash\n");
-		}
+	if (str_idx_of_str(buf, "help") >= 0) {
+		debug_data->is_call_help = true;
 	} else {
-		I("Do nothing\n");
+		if (buf[0] == '0') {
+			ret = g_core_fp.fp_sense_off(true);
+			if (ret) {
+				g_test_result = true;
+			}
+			I("Sense off\n");
+		} else if (buf[0] == '1') {
+			if (buf[1] == 's') {
+				ret = g_core_fp.fp_sense_on(0x00);
+				I("Sense on re-map on, run sram\n");
+			} else {
+				ret = g_core_fp.fp_sense_on(0x01);
+				I("Sense on re-map off, run flash\n");
+			}
+			if (ret) {
+				g_test_result = true;
+			}
+		} else {
+			I("Do nothing\n");
+		}
 	}
 
 	return len;
@@ -2044,18 +2075,26 @@ END_FUNC:
 
 static int himax_reset_read(struct seq_file *m)
 {
-	int ret = NO_ERR;
+	int ret = 0;
+	I("%s: enter, %d\n", __func__, __LINE__);
 
 	if (debug_data->is_call_help) {
 		seq_printf(m, HELP_RST);
 		debug_data->is_call_help = false;
 	} else {
-		seq_printf(m, "diag value=%d\n", g_diag_arr_num);
+		if (g_test_result) {
+			seq_printf(m,"Result: Pass\n");
+		} else {
+			seq_printf(m,"Result: Fail\n");
+		}
 	}
 	return ret;
 }
+
 static ssize_t himax_reset_write(char *buf, size_t len)
 {
+	int ret = 0;
+	g_test_result = false;
 	if (len >= 12) {
 		I("%s: no command exceeds 12 chars.\n", __func__);
 		return -EFAULT;
@@ -2066,9 +2105,9 @@ static ssize_t himax_reset_write(char *buf, size_t len)
 	} else {
 #if defined(HX_RST_PIN_FUNC)
 		if (buf[0] == '1')
-			g_core_fp.fp_ic_reset(false, false);
+			ret = g_core_fp.fp_ic_reset(false, false);
 		else if (buf[0] == '2')
-			g_core_fp.fp_ic_reset(false, true);
+			ret = g_core_fp.fp_ic_reset(false, true);
 		/* else if (buf[0] == '5') */
 		/*	ESD_HW_REST(); */
 		else if (str_idx_of_str(buf, "test") >= 0)
@@ -2078,11 +2117,12 @@ static ssize_t himax_reset_write(char *buf, size_t len)
 		if (g_core_fp.fp_0f_reload_to_active)
 			g_core_fp.fp_0f_reload_to_active();
 #endif
+		if (ret) {
+			g_test_result = true;
+		}
 	}
 	return len;
 }
-
-
 
 void hx_dump_prog_set(uint8_t prog)
 {
@@ -2716,7 +2756,7 @@ static ssize_t himax_update_write(char *buf, size_t len)
 static int himax_version_read(struct seq_file *m)
 {
 	int ret = NO_ERR;
-
+	I("%s: enter, %d\n", __func__, __LINE__);
 	if (debug_data->is_call_help) {
 		seq_printf(m, HELP_VER);
 		debug_data->is_call_help = false;
@@ -3058,87 +3098,64 @@ static void himax_ts_diag_work_func(struct work_struct *work)
 void dbg_func_ptr_init(void)
 {
 	/*debug function ptr init*/
-	int idx = 1;
+	dbg_func_ptr_r[CMD_CRC_TEST] = himax_crc_test_read;
 
-	dbg_func_ptr_r[idx] = himax_crc_test_read;
-	idx++;
+	dbg_func_ptr_r[CND_FW_DBG] = himax_proc_fw_debug_read;
 
-	dbg_func_ptr_r[idx] = himax_proc_FW_debug_read;
-	idx++;
+	dbg_func_ptr_r[CMD_ATTN] = himax_attn_read;
 
-	dbg_func_ptr_r[idx] = himax_attn_read;
-	idx++;
-
-	dbg_func_ptr_w[idx] = himax_layout_write;
-	dbg_func_ptr_r[idx] = himax_layout_read;
-	idx++;
+	dbg_func_ptr_w[CMD_LAYOUT] = himax_layout_write;
+	dbg_func_ptr_r[CMD_LAYOUT] = himax_layout_read;
 
 #if defined(HX_EXCP_RECOVERY)
-	dbg_func_ptr_w[idx] = himax_excp_cnt_write;
-	dbg_func_ptr_r[idx] = himax_excp_cnt_read;
+	dbg_func_ptr_w[CMD_EXCEPT] = himax_excp_cnt_write;
+	dbg_func_ptr_r[CMD_EXCEPT] = himax_excp_cnt_read;
 #endif
-	idx++;
 
-	dbg_func_ptr_w[idx] = himax_sense_on_off_write;
-	idx++;
+	dbg_func_ptr_w[CMD_SENSE_ON_OFF] = himax_sense_on_off_write;
+	dbg_func_ptr_r[CMD_SENSE_ON_OFF] = himax_sense_on_off_read;
 
-	dbg_func_ptr_w[idx] = himax_debug_level_write;
-	dbg_func_ptr_r[idx] = himax_debug_level_read;
-	idx++;
+	dbg_func_ptr_w[CMD_DBG_LEVEL] = himax_debug_level_write;
+	dbg_func_ptr_r[CMD_DBG_LEVEL] = himax_debug_level_read;
 
 #if defined(HX_TP_PROC_GUEST_INFO)
-	dbg_func_ptr_w[idx] = himax_proc_guest_info_write;
-	dbg_func_ptr_r[idx] = himax_proc_guest_info_read;
+	dbg_func_ptr_w[CMD_GUEST_INFO] = himax_proc_guest_info_write;
+	dbg_func_ptr_r[CMD_GUEST_INFO] = himax_proc_guest_info_read;
 #endif
-	idx++;
 
-	dbg_func_ptr_w[idx] = himax_int_en_write;
-	dbg_func_ptr_r[idx] = himax_int_en_read;
-	idx++;
+	dbg_func_ptr_w[CMD_INTERRUPT] = himax_int_en_write;
+	dbg_func_ptr_r[CMD_INTERRUPT] = himax_int_en_read;
 
-	dbg_func_ptr_w[idx] = himax_irq_info_write;
-	dbg_func_ptr_r[idx] = himax_irq_info_read;
-	idx++;
+	dbg_func_ptr_w[CND_IRQ_INFO] = himax_irq_info_write;
+	dbg_func_ptr_r[CND_IRQ_INFO] = himax_irq_info_read;
 
-	dbg_func_ptr_r[idx] = himax_proc_register_read;
-	dbg_func_ptr_w[idx] = himax_proc_register_write;
-	idx++;
+	dbg_func_ptr_w[CMD_REGISTER] = himax_proc_register_write;
+	dbg_func_ptr_r[CMD_REGISTER] = himax_proc_register_read;
 
-	dbg_func_ptr_r[idx] = himax_reset_read;
-	dbg_func_ptr_w[idx] = himax_reset_write;
-	idx++;
+	dbg_func_ptr_w[CMD_RESET] = himax_reset_write;
+	dbg_func_ptr_r[CMD_RESET] = himax_reset_read;
 
-	dbg_func_ptr_r[idx] = himax_diag_arrange_read;
-	dbg_func_ptr_w[idx] = himax_diag_arrange_write;
-	idx++;
+	dbg_func_ptr_w[CMD_DIAG_ARRANGE] = himax_diag_arrange_write;
+	dbg_func_ptr_r[CMD_DIAG_ARRANGE] = himax_diag_arrange_read;
 
-	dbg_func_ptr_w[idx] = himax_diag_cmd_write;
-	idx++;
+	dbg_func_ptr_w[CMD_DIAG_CMD] = himax_diag_cmd_write;
 
-	dbg_func_ptr_w[idx] = himax_irq_dbg_cmd_write;
-	idx++;
+	dbg_func_ptr_w[CMD_IRQ_DBG_CMD] = himax_irq_dbg_cmd_write;
 
-	dbg_func_ptr_r[idx] = himax_test_bus_read;
-	idx++;
+	dbg_func_ptr_r[CMD_TEST_BUS] = himax_test_bus_read;
 
-	dbg_func_ptr_w[idx] = himax_update_write;
-	dbg_func_ptr_r[idx] = himax_update_read;
-	idx++;
+	dbg_func_ptr_w[CMD_FW_UPDATE] = himax_update_write;
+	dbg_func_ptr_r[CMD_FW_UPDATE] = himax_update_read;
 
-	dbg_func_ptr_w[idx] = himax_version_write;
-	dbg_func_ptr_r[idx] = himax_version_read;
-	idx++;
+	dbg_func_ptr_w[CMD_VERSION] = himax_version_write;
+	dbg_func_ptr_r[CMD_VERSION] = himax_version_read;
 
-	dbg_func_ptr_r[idx] = himax_info_read;
-	idx++;
+	dbg_func_ptr_r[CND_INFO] = himax_info_read;
 
-	dbg_func_ptr_r[idx] = himax_list_cmd_read;
-	idx++;
+	dbg_func_ptr_r[CMD_LIST] = himax_list_cmd_read;
 
-	dbg_func_ptr_w[idx] = himax_help_write;
-	dbg_func_ptr_r[idx] = himax_help_read;
-	idx++;
-
+	dbg_func_ptr_w[CMD_HELP] = himax_help_write;
+	dbg_func_ptr_r[CMD_HELP] = himax_help_read;
 }
 
 int himax_touch_proc_init(void)

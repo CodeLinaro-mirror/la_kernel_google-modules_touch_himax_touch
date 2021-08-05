@@ -696,7 +696,7 @@ static ssize_t himax_vendor_read(struct file *file, char *buf,
 {
 	ssize_t ret = 0;
 	char *temp_buf = NULL;
-
+	I("%s: enter, %d\n", __func__, __LINE__);
 	if (!HX_PROC_SEND_FLAG) {
 		temp_buf = kcalloc(len, sizeof(char), GFP_KERNEL);
 		ret += snprintf(temp_buf + ret, len - ret,

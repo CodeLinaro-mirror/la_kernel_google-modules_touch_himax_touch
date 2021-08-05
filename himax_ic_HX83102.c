@@ -770,10 +770,11 @@ static void hx83102e_resume_ic_action(void)
 }
 #endif
 
-static void hx83102e_sense_on(uint8_t FlashMode)
+static bool hx83102e_sense_on(uint8_t FlashMode)
 {
 	uint8_t tmp_data[DATA_LEN_4] = {0};
 	int ret = 0;
+	bool rc = true;
 
 	I("Enter %s\n", __func__);
 	private_ts->notouch_frame = private_ts->ic_notouch_frame;
@@ -795,6 +796,7 @@ static void hx83102e_sense_on(uint8_t FlashMode)
 			E("%s: cmd=%x bus access fail!\n",
 			__func__,
 			pic_op->adr_i2c_psw_lb[0]);
+			rc = false;
 		}
 
 		ret = himax_bus_write(pic_op->adr_i2c_psw_ub[0], tmp_data, 1);
@@ -802,11 +804,13 @@ static void hx83102e_sense_on(uint8_t FlashMode)
 			E("%s: cmd=%x bus access fail!\n",
 			__func__,
 			pic_op->adr_i2c_psw_ub[0]);
+			rc = false;
 		}
 	}
 #if defined(HX_ZERO_FLASH)
 	hx83102e_reload_to_active();
 #endif
+	return rc;
 }
 
 static bool hx83102e_sense_off(bool check_en)
@@ -941,11 +945,12 @@ static void himax_hx83102d_resume_ic_action(void)
 #endif
 }
 
-static void himax_hx83102d_sense_on(uint8_t FlashMode)
+static bool himax_hx83102d_sense_on(uint8_t FlashMode)
 {
 	uint8_t tmp_data[DATA_LEN_4];
 	int retry = 0;
 	int ret = 0;
+	bool rc = true;
 
 	I("Enter %s\n", __func__);
 	private_ts->notouch_frame = private_ts->ic_notouch_frame;
@@ -990,6 +995,7 @@ static void himax_hx83102d_sense_on(uint8_t FlashMode)
 				E("%s: cmd=%x bus access fail!\n",
 				__func__,
 				pic_op->adr_i2c_psw_lb[0]);
+				rc = false;
 			}
 
 			ret = himax_bus_write(pic_op->adr_i2c_psw_ub[0],
@@ -998,10 +1004,12 @@ static void himax_hx83102d_sense_on(uint8_t FlashMode)
 				E("%s: cmd=%x bus access fail!\n",
 				__func__,
 				pic_op->adr_i2c_psw_ub[0]);
+				rc = false;
 			}
 		}
 	}
 	himax_hx83102d_reload_to_active();
+  return rc;
 }
 
 static int hx83102ab_firmware_update_0f(const struct firmware *fw_entry,

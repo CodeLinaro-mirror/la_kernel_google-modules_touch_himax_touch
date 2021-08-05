@@ -364,11 +364,12 @@ static bool himax_mcu_wait_wip(int Timing)
 	return true;
 }
 
-static void himax_mcu_sense_on(uint8_t FlashMode)
+static bool himax_mcu_sense_on(uint8_t FlashMode)
 {
 	uint8_t tmp_data[DATA_LEN_4];
 	int retry = 0;
 	int ret = 0;
+	bool rc = true;
 
 	I("Enter %s\n", __func__);
 	private_ts->notouch_frame = private_ts->ic_notouch_frame;
@@ -413,6 +414,7 @@ static void himax_mcu_sense_on(uint8_t FlashMode)
 				E("%s: cmd=%x bus access fail!\n",
 				__func__,
 				pic_op->adr_i2c_psw_lb[0]);
+				rc = false;
 			}
 			ret = himax_bus_write(pic_op->adr_i2c_psw_ub[0],
 				tmp_data, 1);
@@ -420,9 +422,11 @@ static void himax_mcu_sense_on(uint8_t FlashMode)
 				E("%s: cmd=%x bus access fail!\n",
 				__func__,
 				pic_op->adr_i2c_psw_ub[0]);
+				rc = false;
 			}
 		}
 	}
+	return rc;
 }
 
 static bool himax_mcu_sense_off(bool check_en)
@@ -2300,7 +2304,7 @@ static void himax_mcu_pin_reset(void)
 	usleep_range(RST_HIGH_PERIOD_S, RST_HIGH_PERIOD_E);
 }
 
-static void himax_mcu_ic_reset(uint8_t loadconfig, uint8_t int_off)
+static bool himax_mcu_ic_reset(uint8_t loadconfig, uint8_t int_off)
 {
 	struct himax_ts_data *ts = private_ts;
 
@@ -2320,7 +2324,10 @@ static void himax_mcu_ic_reset(uint8_t loadconfig, uint8_t int_off)
 		if (int_off)
 			g_core_fp.fp_irq_switch(1);
 
+	} else {
+		return false;
 	}
+	return true;
 }
 #endif
 

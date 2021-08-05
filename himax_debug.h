@@ -133,7 +133,6 @@ extern int g_ts_dbg;
 
 /* Moved from debug.c end */
 #define BUF_SIZE 1024
-#define CMD_NUM 24
 #define CMD_START_IDX	1
 char *cmd_crc_test_str[] = {"crc_test", NULL};
 char *cmd_fw_debug_str[] = {"fw_debug", NULL};
@@ -180,6 +179,32 @@ char **dbg_cmd_str[] = {
 	cmd_list_str,
 	cmd_help_str,
 	NULL,
+};
+
+enum cmd_fp {
+	CMD_START,        // 0
+	CMD_CRC_TEST,     // 1
+	CND_FW_DBG,       // 2
+	CMD_ATTN,         // 3
+	CMD_LAYOUT,       // 4
+	CMD_EXCEPT,       // 5
+	CMD_SENSE_ON_OFF, // 6
+	CMD_DBG_LEVEL,    // 7
+	CMD_GUEST_INFO,   // 8
+	CMD_INTERRUPT,    // 9
+	CND_IRQ_INFO,     //10
+	CMD_REGISTER,     //11
+	CMD_RESET,        //12
+	CMD_DIAG_ARRANGE, //13
+	CMD_DIAG_CMD,     //14
+	CMD_IRQ_DBG_CMD,  //15
+	CMD_TEST_BUS,     //16
+	CMD_FW_UPDATE,    //17
+	CMD_VERSION,      //18
+	CND_INFO,         //19
+	CMD_LIST,         //20
+	CMD_HELP,         //21
+	CMD_NUM           //22
 };
 
 int dbg_cmd_flag;

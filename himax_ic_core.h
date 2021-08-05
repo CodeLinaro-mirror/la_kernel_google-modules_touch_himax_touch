@@ -860,7 +860,7 @@ struct himax_core_fp {
 	 */
 	int (*fp_register_write)(uint8_t *addr, uint8_t *val, uint32_t len);
 	void (*fp_interface_on)(void);
-	void (*fp_sense_on)(uint8_t FlashMode);
+	bool (*fp_sense_on)(uint8_t FlashMode);
 	void (*fp_tcon_on)(void);
 	bool (*fp_watch_dog_off)(void);
 	bool (*fp_sense_off)(bool check_en);
@@ -982,7 +982,7 @@ struct himax_core_fp {
 			uint8_t diag_cmd,
 			int32_t *mutual_data,
 			int32_t *self_data);
-	void (*fp_ic_reset)(uint8_t loadconfig, uint8_t int_off);
+	bool (*fp_ic_reset)(uint8_t loadconfig, uint8_t int_off);
 	int (*fp_ic_excp_recovery)(uint32_t hx_excp_event,
 			uint32_t hx_zero_event, uint32_t length);
 	void (*fp_excp_ic_reset)(void);
