@@ -131,6 +131,7 @@ extern uint8_t himax_int_gpio_read(int pinnum);
 
 extern int himax_gpio_power_config(struct himax_platform_data *pdata);
 void himax_gpio_power_deconfig(struct himax_platform_data *pdata);
+extern int himax_ts_set_bus_ref(struct himax_ts_data *ts, u16 ref, bool enable);
 
 #if defined(HX_CONFIG_FB)
 extern int fb_notifier_callback(struct notifier_block *self,

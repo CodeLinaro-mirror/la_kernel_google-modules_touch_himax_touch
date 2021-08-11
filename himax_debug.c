@@ -2987,12 +2987,10 @@ CONTI:
 		/* Compare Touch Information */
 		g_core_fp.fp_tp_info_check();
 		goto ENDFUCTION;
-#if !defined(HX_ZERO_FLASH)
 	} else if (buf[0] == 'e' && buf[1] == 'c') {
 		/* Erase firmware */
 		g_core_fp.fp_sense_off(true);
 		g_core_fp.fp_chip_erase();
-#endif
 	} else {
 		/* others, do nothing */
 		debug_level_cmd = 0;

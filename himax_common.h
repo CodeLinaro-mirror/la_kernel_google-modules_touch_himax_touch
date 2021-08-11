@@ -39,6 +39,13 @@
 #include <linux/kallsyms.h>
 #include <linux/version.h>
 #include <linux/time64.h>
+#include <drm/drm_bridge.h>
+#include <drm/drm_device.h>
+#include <drm/drm_encoder.h>
+#include <drm/drm_modes.h>
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_TBN)
+#include <touch_bus_negotiator.h>
+#endif
 
 #if defined(CONFIG_OF)
 	#include <linux/of_gpio.h>
@@ -107,6 +114,9 @@ extern struct drm_panel gNotifier_dummy_panel;
 #include <linux/fb.h>
 #elif defined(HX_CONFIG_DRM)
 #include <linux/msm_drm_notify.h>
+#endif
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_PANEL_BRIDGE)
+#include <drm/drm_panel.h>
 #endif
 
 
@@ -331,6 +341,16 @@ enum cell_type {
 #define HX_KEY_DF_RIGHT     275
 #endif
 
+enum {
+	HIMAX_TS_BUS_REF_SCREEN_ON    = 0x01,
+	HIMAX_TS_BUS_REF_IRQ          = 0x02
+};
+
+enum TOUCH_POWER_MODE {
+	HIMAX_TS_STATE_POWER_ON = 0,
+	HIMAX_TS_STATE_SUSPEND,
+};
+
 enum fix_touch_info {
 	FIX_HX_RX_NUM = 40,
 	FIX_HX_TX_NUM = 28,
@@ -521,6 +541,27 @@ struct himax_ts_data {
 	struct delayed_work work_att;
 #endif
 
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_PANEL_BRIDGE)
+	volatile int power_status;
+	u16 bus_refmask;
+	struct mutex bus_mutex;
+	struct drm_bridge panel_bridge;
+	struct drm_connector *connector;
+	bool is_panel_lp_mode;
+	int display_refresh_rate;	/* Display rate in Hz */
+#endif
+
+	struct mutex device_mutex;
+	struct completion bus_resumed;
+	struct work_struct suspend_work;
+	struct work_struct resume_work;
+	struct workqueue_struct *event_wq;
+	struct completion resume_done;
+
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_TBN)
+	u32 tbn_register_mask;
+#endif
+
 	struct workqueue_struct *dump_wq;
 	struct work_struct dump_work;
 	struct workqueue_struct *himax_boot_upgrade_wq;
@@ -556,7 +597,6 @@ struct himax_ts_data {
 	struct workqueue_struct *guest_info_wq;
 	struct work_struct guest_info_work;
 #endif
-
 
 };
 
@@ -624,8 +664,6 @@ extern int HX_TOUCH_INFO_POINT_CNT;
 extern bool ic_boot_done;
 
 int himax_parse_dt(struct himax_ts_data *ts, struct himax_platform_data *pdata);
-
-int himax_ts_pinctrl_configure(struct himax_ts_data *ts, bool enable);
 
 extern void himax_parse_dt_ic_info(struct himax_ts_data *ts,
 	struct himax_platform_data *pdata);
