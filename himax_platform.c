@@ -145,6 +145,37 @@ int himax_ts_check_dt(struct device_node *np)
 }
 #endif
 
+static int himax_check_panel_map(struct device_node *np,
+	struct himax_platform_data *pdata)
+{
+	int ret = 0;
+	int index;
+	struct of_phandle_args panelmap;
+	struct drm_panel *panel = NULL;
+
+	if (of_property_read_bool(np, "himax,panel_map")) {
+		for (index = 0 ;; index++) {
+			ret = of_parse_phandle_with_fixed_args(np,
+					"himax,panel_map",
+					1,
+					index,
+					&panelmap);
+			if (ret) {
+				E("%s: Can't find display panel!\n", __func__);
+				return -EPROBE_DEFER;
+			}
+			panel = of_drm_find_panel(panelmap.np);
+			of_node_put(panelmap.np);
+			if (!IS_ERR_OR_NULL(panel)) {
+				pdata->panel = panel;
+				pdata->initial_panel_index = panelmap.args[0];
+				break;
+			}
+		}
+	}
+	return 0;
+}
+
 int himax_parse_dt(struct himax_ts_data *ts, struct himax_platform_data *pdata)
 {
 	int coords_size = 0;
@@ -160,6 +191,11 @@ int himax_parse_dt(struct himax_ts_data *ts, struct himax_platform_data *pdata)
 		E("himax_ts_check_dt failed\n");
 #endif
 #endif
+
+	/* Check if panel(s) exist or not. */
+	ret = himax_check_panel_map(dt, pdata);
+	if (ret)
+		return ret;
 
 	prop = of_find_property(dt, "himax,panel-coords", NULL);
 	if (prop) {
