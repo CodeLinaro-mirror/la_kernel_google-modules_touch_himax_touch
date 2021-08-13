@@ -1293,7 +1293,7 @@ int himax_chip_common_remove(struct spi_device *spi)
 {
 	struct himax_ts_data *ts = spi_get_drvdata(spi);
 
-	if (g_hx_chip_inited)
+	if (ts->initialized)
 		himax_chip_common_deinit();
 
 	ts->spi = NULL;

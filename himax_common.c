@@ -76,8 +76,6 @@ char *g_guest_info_item[] = {
 };
 #endif
 
-uint32_t g_hx_chip_inited;
-
 #if defined(__EMBEDDED_FW__)
 struct firmware g_embedded_fw = {
 	.data = _binary___Himax_firmware_bin_start,
@@ -2375,19 +2373,21 @@ static int himax_parse_report_data(struct himax_ts_data *ts,
 
 static void himax_report_all_leave_event(struct himax_ts_data *ts)
 {
-	int i = 0;
+	if(ts->initialized) {
+		int i = 0;
 
-	for (i = 0; i < ts->nFinger_support; i++) {
+		for (i = 0; i < ts->nFinger_support; i++) {
 #if !defined(HX_PROTOCOL_A)
-		input_mt_slot(ts->input_dev, i);
-		input_report_abs(ts->input_dev, ABS_MT_TOUCH_MAJOR, 0);
-		input_report_abs(ts->input_dev, ABS_MT_WIDTH_MAJOR, 0);
-		input_report_abs(ts->input_dev, ABS_MT_PRESSURE, 0);
-		input_mt_report_slot_state(ts->input_dev, MT_TOOL_FINGER, 0);
+			input_mt_slot(ts->input_dev, i);
+			input_report_abs(ts->input_dev, ABS_MT_TOUCH_MAJOR, 0);
+			input_report_abs(ts->input_dev, ABS_MT_WIDTH_MAJOR, 0);
+			input_report_abs(ts->input_dev, ABS_MT_PRESSURE, 0);
+			input_mt_report_slot_state(ts->input_dev, MT_TOOL_FINGER, 0);
 #endif
+		}
+		input_report_key(ts->input_dev, BTN_TOUCH, 0);
+		input_sync(ts->input_dev);
 	}
-	input_report_key(ts->input_dev, BTN_TOUCH, 0);
-	input_sync(ts->input_dev);
 }
 
 /* start report_point*/
@@ -2395,7 +2395,6 @@ static void himax_point_report(struct himax_ts_data *ts)
 {
 	int i = 0;
 	bool valid = false;
-
 
 	if (g_ts_dbg != 0) {
 		I("%s:start hx_touch_data->finger_num=%d\n",
@@ -3361,8 +3360,6 @@ int himax_chip_common_init(void)
 	ts->power = pdata->power;
 #endif
 
-	g_hx_chip_inited = 0;
-
 	if (hx_ic_register() != NO_ERR) {
 		E("%s: can't detect IC!\n", __func__);
 		goto error_ic_detect_failed;
@@ -3508,8 +3505,6 @@ int himax_chip_common_init(void)
 	INIT_DELAYED_WORK(&ts->ts_int_work, himax_resume_work_func);
 #endif
 
-	ts->initialized = true;
-
 #if defined(HX_CONFIG_FB) || defined(HX_CONFIG_DRM)
 	ts->himax_att_wq = create_singlethread_workqueue("HMX_ATT_request");
 	if (!ts->himax_att_wq) {
@@ -3523,7 +3518,7 @@ int himax_chip_common_init(void)
 			msecs_to_jiffies(0));
 #endif
 
-	g_hx_chip_inited = true;
+	ts->initialized = true;
 	return 0;
 
 #if defined(HX_CONFIG_FB) || defined(HX_CONFIG_DRM)

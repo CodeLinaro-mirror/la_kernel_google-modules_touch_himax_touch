@@ -632,7 +632,6 @@ extern uint8_t *wake_event_buffer;
 
 extern int g_mmi_refcnt;
 extern int *g_inspt_crtra_flag;
-extern uint32_t g_hx_chip_inited;
 /*void himax_HW_reset(uint8_t loadconfig,uint8_t int_off);*/
 
 int himax_chip_common_suspend(struct himax_ts_data *ts);
