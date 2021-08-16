@@ -2809,7 +2809,7 @@ static int hx_chk_flash_sts(uint32_t size)
 #if IS_ENABLED(CONFIG_TOUCHSCREEN_PANEL_BRIDGE)
 static void himax_ts_aggregate_bus_state(struct himax_ts_data *ts)
 {
-	I("%s: bus_refmask = 0x%02X.\n", __func__, ts->bus_refmask);
+	D("%s: bus_refmask = 0x%02X.\n", __func__, ts->bus_refmask);
 
 	/* Complete or cancel any outstanding transitions */
 	cancel_work_sync(&ts->suspend_work);
@@ -2833,7 +2833,7 @@ int himax_ts_set_bus_ref(struct himax_ts_data *ts, u16 ref, bool enable)
 
 	mutex_lock(&ts->bus_mutex);
 
-	I("%s: bus_refmask = 0x%02X, enable = %d.\n", __func__, ref, enable);
+	D("%s: bus_refmask = 0x%02X, enable = %d.\n", __func__, ref, enable);
 
 	if ((enable && (ts->bus_refmask & ref)) ||
 	    (!enable && !(ts->bus_refmask & ref))) {
@@ -2901,7 +2901,7 @@ static void panel_bridge_enable(struct drm_bridge *bridge)
 	struct himax_ts_data *ts =
 		container_of(bridge, struct himax_ts_data, panel_bridge);
 
-	I("%s\n", __func__);
+	D("%s\n", __func__);
 	if (!ts->is_panel_lp_mode)
 		himax_ts_set_bus_ref(ts, HIMAX_TS_BUS_REF_SCREEN_ON, true);
 }
@@ -2918,7 +2918,7 @@ static void panel_bridge_disable(struct drm_bridge *bridge)
 			return;
 	}
 
-	I("%s\n", __func__);
+	D("%s\n", __func__);
 	himax_ts_set_bus_ref(ts, HIMAX_TS_BUS_REF_SCREEN_ON, false);
 }
 
@@ -2928,7 +2928,7 @@ static void panel_bridge_mode_set(struct drm_bridge *bridge,
 {
 	struct himax_ts_data *ts =
 		container_of(bridge, struct himax_ts_data, panel_bridge);
-
+	D("%s:Enter\n",__func__);
 	if (!ts->connector || !ts->connector->state)
 		ts->connector = get_bridge_connector(bridge);
 
@@ -2939,7 +2939,7 @@ static void panel_bridge_mode_set(struct drm_bridge *bridge,
 		int vrefresh = drm_mode_vrefresh(adjusted_mode);
 
 		if (ts->display_refresh_rate != vrefresh) {
-			I("%s: refresh rate(Hz) changed to %d from %d\n",
+			D("%s: refresh rate(Hz) changed to %d from %d\n",
 				__func__, vrefresh, ts->display_refresh_rate);
 			ts->display_refresh_rate = vrefresh;
 		}
