@@ -145,6 +145,37 @@ int himax_ts_check_dt(struct device_node *np)
 }
 #endif
 
+static int himax_check_panel_map(struct device_node *np,
+	struct himax_platform_data *pdata)
+{
+	int ret = 0;
+	int index;
+	struct of_phandle_args panelmap;
+	struct drm_panel *panel = NULL;
+
+	if (of_property_read_bool(np, "himax,panel_map")) {
+		for (index = 0 ;; index++) {
+			ret = of_parse_phandle_with_fixed_args(np,
+					"himax,panel_map",
+					1,
+					index,
+					&panelmap);
+			if (ret) {
+				E("%s: Can't find display panel!\n", __func__);
+				return -EPROBE_DEFER;
+			}
+			panel = of_drm_find_panel(panelmap.np);
+			of_node_put(panelmap.np);
+			if (!IS_ERR_OR_NULL(panel)) {
+				pdata->panel = panel;
+				pdata->initial_panel_index = panelmap.args[0];
+				break;
+			}
+		}
+	}
+	return 0;
+}
+
 int himax_parse_dt(struct himax_ts_data *ts, struct himax_platform_data *pdata)
 {
 	int coords_size = 0;
@@ -160,6 +191,11 @@ int himax_parse_dt(struct himax_ts_data *ts, struct himax_platform_data *pdata)
 		E("himax_ts_check_dt failed\n");
 #endif
 #endif
+
+	/* Check if panel(s) exist or not. */
+	ret = himax_check_panel_map(dt, pdata);
+	if (ret)
+		return ret;
 
 	prop = of_find_property(dt, "himax,panel-coords", NULL);
 	if (prop) {
@@ -692,9 +728,7 @@ err_regulator_not_on:
 int himax_gpio_power_config(struct himax_platform_data *pdata)
 {
 	int error = 0;
-	/* struct i2c_client *client = private_ts->client; */
 #if defined(HX_RST_PIN_FUNC)
-
 	if (pdata->gpio_reset >= 0) {
 		error = gpio_request_one(pdata->gpio_reset, GPIOF_OUT_INIT_HIGH, "himax-reset");
 
@@ -711,7 +745,6 @@ int himax_gpio_power_config(struct himax_platform_data *pdata)
 			goto err_gpio_reset_dir;
 		}
 	}
-
 #endif
 
 #if defined(HX_PON_PIN_SUPPORT)
@@ -889,7 +922,17 @@ static void himax_ts_isr_func(struct himax_ts_data *ts)
 
 irqreturn_t himax_ts_thread(int irq, void *ptr)
 {
+	struct himax_ts_data *ts = (struct himax_ts_data *)ptr;
+	if (himax_ts_set_bus_ref(ts, HIMAX_TS_BUS_REF_IRQ, true) < 0) {
+		/* Interrupt during bus suspend */
+		I("%s: Skipping stray interrupt since bus is suspended(power_status: %d)\n",
+			__func__, ts->power_status);
+		return IRQ_HANDLED;
+	}
+
 	himax_ts_isr_func((struct himax_ts_data *)ptr);
+
+	himax_ts_set_bus_ref(ts, HIMAX_TS_BUS_REF_IRQ, false);
 
 	return IRQ_HANDLED;
 }
@@ -1178,28 +1221,6 @@ int drm_notifier_callback(struct notifier_block *self,
 }
 #endif
 
-int himax_ts_pinctrl_configure(struct himax_ts_data *ts, bool enable)
-{
-	struct pinctrl_state *state;
-
-	I("%s: %s\n", __func__, enable ? "ACTIVE" : "SUSPEND");
-
-	if (enable) {
-		state = pinctrl_lookup_state(ts->pdata->pinctrl, "on_state");
-		if (IS_ERR(ts->pdata->pinctrl))
-			E("%s: could not get active pinstate\n", __func__);
-	} else {
-		state = pinctrl_lookup_state(ts->pdata->pinctrl, "off_state");
-		if (IS_ERR(ts->pdata->pinctrl))
-			E("%s: could not get suspend pinstate\n", __func__);
-	}
-
-	if (!IS_ERR_OR_NULL(state))
-		return pinctrl_select_state(ts->pdata->pinctrl, state);
-
-	return 0;
-}
-
 int himax_chip_common_probe(struct spi_device *spi)
 {
 	struct himax_ts_data *ts;
@@ -1272,9 +1293,7 @@ int himax_chip_common_remove(struct spi_device *spi)
 {
 	struct himax_ts_data *ts = spi_get_drvdata(spi);
 
-	himax_ts_pinctrl_configure(ts, false);
-
-	if (g_hx_chip_inited)
+	if (ts->initialized)
 		himax_chip_common_deinit();
 
 	ts->spi = NULL;

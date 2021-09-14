@@ -101,6 +101,8 @@ struct himax_platform_data {
 
 	int hx_config_size;
 	struct pinctrl *pinctrl;
+	struct drm_panel *panel;
+	u32 initial_panel_index;
 #if defined(CONFIG_HMX_DB)
 	bool i2c_pull_up;
 	bool digital_pwr_regulator;
@@ -131,6 +133,7 @@ extern uint8_t himax_int_gpio_read(int pinnum);
 
 extern int himax_gpio_power_config(struct himax_platform_data *pdata);
 void himax_gpio_power_deconfig(struct himax_platform_data *pdata);
+extern int himax_ts_set_bus_ref(struct himax_ts_data *ts, u16 ref, bool enable);
 
 #if defined(HX_CONFIG_FB)
 extern int fb_notifier_callback(struct notifier_block *self,
