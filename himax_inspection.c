@@ -239,7 +239,7 @@ static int hx_test_data_get(int RAW[], char *start_log, char *result,
 		g_rslt_data_len += len;
 		I("%s: g_rslt_data_len=%d!\n", __func__, g_rslt_data_len);
 	} else {
-		E("%s: g_rslt_data_len=%d + len=%d over than %d.\n", __func__,
+		E("%s: g_rslt_data_len=%d + len=%zd over than %u.\n", __func__,
 			g_rslt_data_len, len, g_1kind_raw_size * HX_CRITERIA_ITEM);
 	}
 
